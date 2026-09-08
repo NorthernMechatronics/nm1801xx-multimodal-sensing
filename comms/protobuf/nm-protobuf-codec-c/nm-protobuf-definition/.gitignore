@@ -1,0 +1,5 @@
+__pycache__/
+build/
+nanopb_pb2.py
+*.pb.c
+*.pb.h

@@ -1,0 +1,32 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"type": "cmake",
+			"label": "CMake: configure",
+			"command": "configure",
+			"options": {
+				"cwd": "test"
+			},
+			"problemMatcher": [],
+			"detail": "C test harness cmake configure task"
+		},
+		{
+			"type": "cmake",
+			"label": "CMake: build",
+			"command": "build",
+			"options": {
+				"cwd": "test"
+			},
+			"targets": [
+				"all"
+			],
+			"group": "build",
+			"problemMatcher": [],
+			"detail": "C test harness cmake build task",
+			"dependsOn": [
+				"CMake: configure"
+			]
+		},
+	]
+}

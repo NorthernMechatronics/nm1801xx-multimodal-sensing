@@ -1,0 +1,6 @@
+{
+  "cmake.buildTask": true,
+  "cmake.sourceDirectory": "${workspaceFolder}/test",
+  "cmake.buildDirectory": "${workspaceFolder}/test/build",
+  "cmake.generator": "Unix Makefiles"
+}

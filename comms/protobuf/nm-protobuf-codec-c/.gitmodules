@@ -1,0 +1,3 @@
+[submodule "nm-protobuf-definition"]
+	path = nm-protobuf-definition
+	url = git@gitlab.northernmechatronics.net:nmi/software/protobuf/nm-protobuf-definition.git

@@ -1,0 +1,171 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "cortex-debug",
+            "request": "launch",
+            "name": "NM180410 Debug Launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/NM180410_Debug/${workspaceFolderBasename}_NM180410_Debug.axf",
+            "servertype": "pyocd",
+            "device": "AMA3B1KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "svdFile": "${workspaceFolder}/nmsdk2/hal/ambiq/pack/SVD/apollo3.svd",
+            "showDevDebugOutput": "none",
+            "overrideGDBServerStartedRegex": "GDB server listening on port",
+            "serverArgs": [
+                "--target=ama3b1kk_kbr",
+                "--frequency=8MHz"
+            ],
+            "preLaunchTask": "CMake: build",
+        },
+        {
+            "type": "cortex-debug",
+            "request": "attach",
+            "name": "NM180410 Debug Attach",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/NM180410_Debug/${workspaceFolderBasename}_NM180410_Debug.axf",
+            "servertype": "pyocd",
+            "device": "AMA3B1KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "svdFile": "${workspaceFolder}/nmsdk2/hal/ambiq/pack/SVD/apollo3.svd",
+            "showDevDebugOutput": "none",
+            "overrideGDBServerStartedRegex": "GDB server listening on port",
+            "serverArgs": [
+                "--target=ama3b1kk_kbr",
+                "--frequency=8MHz"
+            ]
+        },
+        {
+            "type": "cortex-debug",
+            "request": "launch",
+            "name": "NM180410 Release Launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/NM180410_Release/${workspaceFolderBasename}_NM180410_Release.axf",
+            "servertype": "pyocd",
+            "device": "AMA3B1KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "svdFile": "${workspaceFolder}/nmsdk2/hal/ambiq/pack/SVD/apollo3.svd",
+            "showDevDebugOutput": "none",
+            "overrideGDBServerStartedRegex": "GDB server listening on port",
+            "serverArgs": [
+                "--target=ama3b1kk_kbr",
+                "--frequency=8MHz"
+            ],
+            "preLaunchTask": "CMake: build",
+        },
+        {
+            "type": "cortex-debug",
+            "request": "launch",
+            "name": "NM180411 Debug Launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/NM180411_Debug/${workspaceFolderBasename}_NM180411_Debug.axf",
+            "servertype": "pyocd",
+            "device": "AMA3B2KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "svdFile": "${workspaceFolder}/nmsdk2/hal/ambiq/pack/SVD/apollo3p.svd",
+            "showDevDebugOutput": "none",
+            "overrideGDBServerStartedRegex": "GDB server listening on port",
+            "serverArgs": [
+                "--target=ama3b2kk_kbr",
+                "--frequency=8MHz"
+            ],
+            "preLaunchTask": "CMake: build",
+        },
+        {
+            "type": "cortex-debug",
+            "request": "attach",
+            "name": "NM180411 Debug Attach",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/NM180411_Debug/${workspaceFolderBasename}_NM180411_Debug.axf",
+            "servertype": "pyocd",
+            "device": "AMA3B2KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "svdFile": "${workspaceFolder}/nmsdk2/hal/ambiq/pack/SVD/apollo3p.svd",
+            "showDevDebugOutput": "none",
+            "overrideGDBServerStartedRegex": "GDB server listening on port",
+            "serverArgs": [
+                "--target=ama3b2kk_kbr",
+                "--frequency=8MHz"
+            ]
+        },
+        {
+            "type": "cortex-debug",
+            "request": "launch",
+            "name": "NM180411 Release Launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/NM180411_Release/${workspaceFolderBasename}_NM180411_Release.axf",
+            "servertype": "pyocd",
+            "device": "AMA3B2KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "svdFile": "${workspaceFolder}/nmsdk2/hal/ambiq/pack/SVD/apollo3p.svd",
+            "showDevDebugOutput": "none",
+            "overrideGDBServerStartedRegex": "GDB server listening on port",
+            "serverArgs": [
+                "--target=ama3b2kk_kbr",
+                "--frequency=8MHz"
+            ],
+            "preLaunchTask": "CMake: build",
+        },
+        {
+            "type": "cortex-debug",
+            "request": "launch",
+            "name": "PCB2004950 Debug Launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/PCB2004950_Debug/${workspaceFolderBasename}_PCB2004950_Debug.axf",
+            "servertype": "jlink",
+            "device": "AMA3B1KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "showDevDebugOutput": "raw",
+            "serverArgs": [
+                "-singlerun",
+                "-nogui",
+                "-rtos", "./GDBServer/RTOSPlugin_FreeRTOS"
+            ],
+            "preLaunchTask": "CMake: build",
+        },
+        {
+            "type": "cortex-debug",
+            "request": "attach",
+            "name": "PCB2004950 Debug Attach",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/PCB2004950_Debug/${workspaceFolderBasename}_PCB2004950_Debug.axf",
+            "servertype": "jlink",
+            "device": "AMA3B1KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "showDevDebugOutput": "raw",
+            "serverArgs": [
+                "-singlerun",
+                "-nogui",
+                "-rtos", "./GDBServer/RTOSPlugin_FreeRTOS"
+            ],
+            "preLaunchTask": "CMake: build",
+        },
+        {
+            "type": "cortex-debug",
+            "request": "launch",
+            "name": "PCB2004950 Release Launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/PCB2004950_Release/${workspaceFolderBasename}_PCB2004950_Release.axf",
+            "servertype": "jlink",
+            "device": "AMA3B1KK-KBR",
+            "interface": "swd",
+            "serialNumber": "",
+            "showDevDebugOutput": "raw",
+            "serverArgs": [
+                "-singlerun",
+                "-nogui",
+                "-rtos", "./GDBServer/RTOSPlugin_FreeRTOS"
+            ],
+            "preLaunchTask": "CMake: build",
+        },
+    ]
+}
