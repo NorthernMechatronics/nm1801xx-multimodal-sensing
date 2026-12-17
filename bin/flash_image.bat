@@ -1,0 +1,1 @@
+jlink -device AMA3B1KK-KBR -if SWD -speed 4000 -commandfile flash_image.jlink

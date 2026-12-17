@@ -115,7 +115,12 @@ static uint8_t ble_app_adv_data_disc[] = {
 };
 
 // scan data, discoverable mode
-static uint8_t ble_app_scan_data_disc[] = {
+#define SCAN_DATA_DEVICE_NAME_MAX (HCI_ADV_DATA_LEN - 1 - 17 - 2)
+static uint8_t ble_app_scan_data_disc[HCI_ADV_DATA_LEN] = {
+    17,
+    DM_ADV_TYPE_128_UUID,
+    ATT_UUID_NM_DX_SERVICE,
+
     // device name
     9,                      // length
     DM_ADV_TYPE_LOCAL_NAME, // AD type
@@ -128,10 +133,11 @@ static uint8_t ble_app_scan_data_disc[] = {
     'A',
     'T',
 
-    17,
-    DM_ADV_TYPE_128_UUID,
-    ATT_UUID_NM_DX_SERVICE,
+    0,
+    0,
+    0,
 };
+static size_t ble_app_scan_data_disc_size = 28;
 
 static uint32_t auto_advertisement = FALSE;
 
@@ -218,11 +224,11 @@ static void ble_app_reset()
     AppAdvSetData(
         APP_ADV_DATA_DISCOVERABLE, sizeof(ble_app_adv_data_disc), (uint8_t *)ble_app_adv_data_disc);
     AppAdvSetData(
-        APP_SCAN_DATA_DISCOVERABLE, sizeof(ble_app_scan_data_disc), (uint8_t *)ble_app_scan_data_disc);
+        APP_SCAN_DATA_DISCOVERABLE, ble_app_scan_data_disc_size, (uint8_t *)ble_app_scan_data_disc);
 
     // set advertising and scan response data for connectable mode
     AppAdvSetData(APP_ADV_DATA_CONNECTABLE, 0, NULL);
-    AppAdvSetData(APP_SCAN_DATA_CONNECTABLE, sizeof(ble_app_scan_data_disc), (uint8_t *)ble_app_scan_data_disc);
+    AppAdvSetData(APP_SCAN_DATA_CONNECTABLE, ble_app_scan_data_disc_size, (uint8_t *)ble_app_scan_data_disc);
 
     // start advertising; automatically set connectable/discoverable mode and bondable mode
     if (auto_advertisement == TRUE)
@@ -432,4 +438,16 @@ void ble_app_start(void)
 void ble_app_auto_advertisement(uint32_t enabled)
 {
     auto_advertisement = enabled;
+}
+
+void ble_app_set_device_name(const char *name, size_t len)
+{
+    if (len > SCAN_DATA_DEVICE_NAME_MAX)
+    {
+        len = SCAN_DATA_DEVICE_NAME_MAX;
+    }
+
+    ble_app_scan_data_disc[18] = len + 1;
+    memcpy(&ble_app_scan_data_disc[20], name, len);
+    ble_app_scan_data_disc_size = 20 + len;
 }

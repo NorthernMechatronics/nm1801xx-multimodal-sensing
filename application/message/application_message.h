@@ -36,64 +36,61 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "application_message_keys.h"
 #include "nm_nanopb.pb.h"
+
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 
-    typedef enum
-    {
-        APP_COMMS_MSG_KEY_TEMPERATURE = 0,
-        APP_COMMS_MSG_KEY_RELATIVE_HUMIDITY,
-        APP_COMMS_MSG_KEY_BAROMETRIC_PRESSURE,
-        APP_COMMS_MSG_KEY_AIR_QUALITY_INDEX,
-        APP_COMMS_MSG_KEY_HEADING,
-        APP_COMMS_MSG_KEY_POSITION_ALTITUDE,
-        APP_COMMS_MSG_KEY_POSITION_LATITUDE,
-        APP_COMMS_MSG_KEY_POSITION_LONGITUDE,
-        APP_COMMS_MSG_KEY_SIGNAL_DETECTED,
-        APP_COMMS_MSG_KEY_IP6_ADDRESS,
-        APP_COMMS_MSG_KEY_PORT,
-        APP_COMMS_MSG_KEY_RSSI,
-        APP_COMMS_MSG_KEY_USER,
-        APP_COMMS_MSG_KEY_TEXT,
-        APP_COMMS_MSG_KEY_SHIPMODE_SET,
-        APP_COMMS_MSG_KEY_SHIPMODE_GET,
-        APP_COMMS_MSG_KEY_DEVEUI_GET,
-    } message_key_t;
-
-    typedef void (*application_message_service_callback_t)(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size);
+    typedef void (*application_message_service_callback_t)(AccessTechnology at,
+                                                           KeyValuePair *kvp,
+                                                           size_t kvp_size);
 
     extern void application_message_setup(void);
     extern const char *application_message_key(message_key_t key);
 
-    extern void application_message_send_report_detection(uint64_t timestamp_utc0,
-                                                          const char *sender,
-                                                          const char *address,
-                                                          int32_t detection_level);
+    extern void application_message_send_report_alert(uint64_t timestamp_utc0,
+                                                      const char *device_user,
+                                                      const char *address,
+                                                      int32_t alert_level);
     extern void application_message_send_report_telemetry(uint64_t timestamp_utc0,
-                                                          const char *sender,
+                                                          const char *device_user,
                                                           const char *address,
+                                                          float battery_voltage,
                                                           float temperature,
                                                           float humidity,
                                                           float pressure);
     extern void application_message_send_report_text(uint64_t timestamp_utc0,
-                                                     const char *sender,
+                                                     const char *device_user,
                                                      const char *address,
                                                      const char *content);
 
-    extern void application_message_send_response_shipmode(uint64_t timestamp_utc0, bool shipmode);
+    extern void application_message_send_request_identify(uint64_t timestamp_utc0,
+                                                          const char *address,
+                                                          bool multicast);
 
-    extern void application_message_service_report_register(application_message_service_callback_t callback);
-    extern void application_message_service_report(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size);
+    extern void application_message_send_response_identify(uint64_t timestamp_utc0,
+                                                           const char *address,
+                                                           const char *device_name,
+                                                           bool multicast);
 
-    extern void application_message_service_request_register(application_message_service_callback_t callback);
-    extern void application_message_service_request(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size);
+    extern void
+    application_message_service_report_register(application_message_service_callback_t callback);
+    extern void
+    application_message_service_report(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size);
 
-    extern void application_message_service_response_register(application_message_service_callback_t callback);
-    extern void application_message_service_response(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size);
+    extern void
+    application_message_service_request_register(application_message_service_callback_t callback);
+    extern void
+    application_message_service_request(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size);
+
+    extern void
+    application_message_service_response_register(application_message_service_callback_t callback);
+    extern void
+    application_message_service_response(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size);
 
 #ifdef __cplusplus
 }

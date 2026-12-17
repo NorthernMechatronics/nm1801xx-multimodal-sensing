@@ -130,11 +130,9 @@ void application_button_setup(void)
 
     button_config(&button_handle, AM_BSP_GPIO_BUTTON0, g_AM_BSP_GPIO_BUTTON0, 1);
 
-    button_sequence_register(button_handle, 1, 0b0, on_dsp_toggle);
-    button_sequence_register(button_handle, 1, 0b1, on_dsp_toggle);
+    button_sequence_register(button_handle, 1, 0b0, on_telemetry_send_request);
+    button_sequence_register(button_handle, 1, 0b1, on_telemetry_send_request);
 
-    button_sequence_register(button_handle, 2, 0b00, on_telemetry_send_request);
-    button_sequence_register(button_handle, 2, 0b01, on_telemetry_send_request);
-    button_sequence_register(button_handle, 2, 0b10, on_telemetry_send_request);
-    button_sequence_register(button_handle, 2, 0b11, on_telemetry_send_request);
+    button_sequence_register(button_handle, 2, 0b00, on_dsp_toggle);
+    button_sequence_register(button_handle, 2, 0b11, on_motion_toggle);
 }

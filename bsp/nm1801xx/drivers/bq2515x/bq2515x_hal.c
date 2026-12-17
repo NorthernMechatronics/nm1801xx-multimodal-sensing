@@ -193,23 +193,74 @@ int8_t bq2515x_interface_deinit(struct bq2515x_dev_s *dev)
 
 int8_t bq2515x_int_register_handler(bq2515x_handler_t handler)
 {
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
+
     am_hal_gpio_interrupt_register(AM_BSP_GPIO_BATT_CHR_nINT, handler);
+
+    return status;
+}
+
+int8_t bq2515x_int_enable(void)
+{
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
 
     AM_HAL_GPIO_MASKCREATE(sMasknInt);
     AM_HAL_GPIO_MASKBIT(psMasknInt, AM_BSP_GPIO_BATT_CHR_nINT);
+    am_hal_gpio_pinconfig(AM_BSP_GPIO_BATT_CHR_nINT, g_AM_BSP_GPIO_BATT_CHR_nINT);
     am_hal_gpio_interrupt_clear(psMasknInt);
     am_hal_gpio_interrupt_enable(psMasknInt);
     NVIC_EnableIRQ(GPIO_IRQn);
+
+    return status;
+}
+
+int8_t bq2515x_int_disable(void)
+{
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
+
+    AM_HAL_GPIO_MASKCREATE(sMasknInt);
+    AM_HAL_GPIO_MASKBIT(psMasknInt, AM_BSP_GPIO_BATT_CHR_nINT);
+    am_hal_gpio_interrupt_disable(psMasknInt);
+    am_hal_gpio_interrupt_clear(psMasknInt);
+    am_hal_gpio_pinconfig(AM_BSP_GPIO_BATT_CHR_nINT, g_AM_HAL_GPIO_DISABLE);
+
+    return status;
 }
 
 int8_t bq2515x_pg_register_handler(bq2515x_handler_t handler)
 {
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
+
     am_hal_gpio_interrupt_register(AM_BSP_GPIO_BATT_CHR_nPG, handler);
+
+    return status;
+}
+
+int8_t bq2515x_pg_enable(void)
+{
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
 
     AM_HAL_GPIO_MASKCREATE(sMasknPG);
     AM_HAL_GPIO_MASKBIT(psMasknPG, AM_BSP_GPIO_BATT_CHR_nPG);
+    am_hal_gpio_pinconfig(AM_BSP_GPIO_BATT_CHR_nPG, g_AM_BSP_GPIO_BATT_CHR_nPG);
     am_hal_gpio_interrupt_clear(psMasknPG);
     am_hal_gpio_interrupt_enable(psMasknPG);
+    NVIC_EnableIRQ(GPIO_IRQn);
+
+    return status;
+}
+
+int8_t bq2515x_pg_disable(void)
+{
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
+
+    AM_HAL_GPIO_MASKCREATE(sMasknPG);
+    AM_HAL_GPIO_MASKBIT(psMasknPG, AM_BSP_GPIO_BATT_CHR_nPG);
+    am_hal_gpio_interrupt_disable(psMasknPG);
+    am_hal_gpio_interrupt_clear(psMasknPG);
+    am_hal_gpio_pinconfig(AM_BSP_GPIO_BATT_CHR_nPG, g_AM_HAL_GPIO_DISABLE);
+
+    return status;
 }
 
 void bq2515x_delay_ms(uint32_t delay)

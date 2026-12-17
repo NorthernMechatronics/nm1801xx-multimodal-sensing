@@ -38,25 +38,27 @@
 #include <FreeRTOS.h>
 #include <FreeRTOS_CLI.h>
 
+#include "application_cfg.h"
 #include "application_message.h"
 #include "application_message_cli.h"
 
-typedef enum {
+typedef enum
+{
     MSG_CLI_ERR_MISSING_COMMAND,
     MSG_CLI_ERR_MISSING_PAYLOAD,
     MSG_CLI_ERR_INSUFFICIENT_ARGUMENTS,
 } msg_cli_error_t;
 
-#define COMMAND_LINE_ARG_MAX         (12)
-#define COMMAND_LINE_BUFFER_MAX     (256)
+#define COMMAND_LINE_ARG_MAX    (12)
+#define COMMAND_LINE_BUFFER_MAX (256)
 
 static portBASE_TYPE application_message_cli_entry(char *pui8OutBuffer,
-                                                size_t ui32OutBufferLength,
-                                                const char *pui8Command);
+                                                   size_t ui32OutBufferLength,
+                                                   const char *pui8Command);
 
 static CLI_Command_Definition_t application_message_cli_definition = {
-    (const char *const) "msg",
-    (const char *const) "msg    :  Messaging sub-system user interface.\r\n",
+    (const char *const)"msg",
+    (const char *const)"msg    :  Messaging sub-system user interface.\r\n",
     application_message_cli_entry,
     -1};
 
@@ -83,7 +85,7 @@ static void print_help(void)
 
 static void print_error(msg_cli_error_t error)
 {
-    switch(error)
+    switch (error)
     {
     case MSG_CLI_ERR_MISSING_COMMAND:
         am_util_stdio_printf("\r\nmissing command\r\n");
@@ -96,7 +98,7 @@ static void print_error(msg_cli_error_t error)
     case MSG_CLI_ERR_INSUFFICIENT_ARGUMENTS:
         am_util_stdio_printf("\r\ninsufficient arguments\r\n");
         break;
-    
+
     default:
         am_util_stdio_printf("\r\nunknown error\r\n");
         break;
@@ -104,7 +106,6 @@ static void print_error(msg_cli_error_t error)
 
     print_help();
 }
-
 
 static void help(char *pui8OutBuffer, size_t argc, char **argv)
 {
@@ -119,25 +120,57 @@ static void send(char *pui8OutBuffer, size_t argc, char **argv)
         return;
     }
 
-    if (argc == 3)
+    if (strcmp(argv[2], "report") == 0)
     {
-        // multicast: payload string only
-        application_message_send_report_text(0, NULL, NULL, argv[argc - 1]);
+        if (argc == 4)
+        {
+            // multicast: payload string only
+            application_message_send_report_text(0, NULL, NULL, argv[argc - 1]);
+        }
+        else if (argc == 5)
+        {
+            // multicast: sender + payload string
+            application_message_send_report_text(0, argv[argc - 2], NULL, argv[argc - 1]);
+        }
+        else if (argc == 6)
+        {
+            // unicast: sender + recipient ip6 + payload string
+            application_message_send_report_text(0, argv[argc - 3], argv[argc - 2], argv[argc - 1]);
+        }
     }
-    else if (argc == 4)
+    else if (strcmp(argv[2], "request") == 0)
     {
-        // multicast: sender + payload string 
-        application_message_send_report_text(0, argv[argc - 2], NULL, argv[argc - 1]);
+        if (argc == 3)
+        {
+            // multicast: no additional arguments
+            application_message_send_request_identify(0, NULL, true);
+        }
+        else if (argc == 4)
+        {
+            // unicast: recipient ip6 only
+            application_message_send_request_identify(0, argv[argc - 1], true);
+        }
     }
-    else if (argc == 5)
+    else if (strcmp(argv[2], "response") == 0)
     {
-        // unicast: sender + recipient ip6 + payload string 
-        application_message_send_report_text(0, argv[argc - 3], argv[argc - 2], argv[argc - 1]);
+        const char *device_name = NULL;
+        application_cfg_load_nonpersist(APP_CFG_DEVICE_NAME_STR, (void *)&device_name);
+        if (argc == 3)
+        {
+            // multicast: no additional arguments
+            application_message_send_response_identify(0, NULL, device_name, true);
+        }
+        else if (argc == 4)
+        {
+            // unicast: recipient ip6 only
+            application_message_send_response_identify(0, argv[argc - 1], device_name, true);
+        }
     }
 }
 
-portBASE_TYPE
-application_message_cli_entry(char *pui8OutBuffer, size_t ui32OutBufferLength, const char *pui8Command)
+portBASE_TYPE application_message_cli_entry(char *pui8OutBuffer,
+                                            size_t ui32OutBufferLength,
+                                            const char *pui8Command)
 {
     pui8OutBuffer[0] = 0;
 

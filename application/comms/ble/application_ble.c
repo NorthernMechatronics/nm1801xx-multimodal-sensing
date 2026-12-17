@@ -48,6 +48,7 @@
 
 #include "application.h"
 #include "application_ble.h"
+#include "application_cfg.h"
 
 #define BLE_ADV_TIMEOUT_MS  (60000)
 
@@ -57,6 +58,8 @@ static size_t ble_rx_len;
 static ble_decoder_handler_t ble_decoder = NULL;
 
 static TimerHandle_t ble_adv_timer;
+
+static uint32_t print_radio_message = 0;
 
 static void on_ble_receive(uint8_t *data, size_t len)
 {
@@ -113,6 +116,10 @@ static void ble_callback(uint8_t layer3_event, uint32_t param)
 
 void application_ble_setup(void)
 {
+    const char *device_name;
+    application_cfg_load_persist(APP_CFG_DEVICE_NAME_STR, (void *)&device_name);
+    ble_app_set_device_name(device_name, strlen(device_name));
+
     ble_rx_len = 0;
 
     ble_tracing_set(0);
@@ -156,11 +163,14 @@ void application_ble_process_event(application_event_t *event)
 
 void application_ble_process_receive()
 {
-    am_util_stdio_printf("\r\n");
-    am_util_stdio_printf("BLE RAW RX\r\n");
-    am_util_stdio_printf("PAYLOAD : %d\r\n", ble_rx_len);
-    nm_util_print_byte_array(ble_rx_buffer, ble_rx_len, ' ', 16);
-    am_util_stdio_printf("\r\n");
+    if (print_radio_message)
+    {
+        am_util_stdio_printf("\r\n");
+        am_util_stdio_printf("BLE RAW RX\r\n");
+        am_util_stdio_printf("PAYLOAD : %d\r\n", ble_rx_len);
+        nm_util_print_byte_array(ble_rx_buffer, ble_rx_len, ' ', 16);
+        am_util_stdio_printf("\r\n");
+    }
 
     if (ble_decoder)
     {

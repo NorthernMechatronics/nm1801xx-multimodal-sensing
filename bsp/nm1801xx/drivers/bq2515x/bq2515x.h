@@ -40,7 +40,8 @@ extern "C" {
 #endif
 
 int8_t bq2515x_init(struct bq2515x_dev_s *dev);
-int8_t bq2515x_read_and_clear_interrupt(uint32_t *flags, struct bq2515x_dev_s *dev);
+int8_t bq2515x_read_status(uint32_t *stats, struct bq2515x_dev_s *dev);
+int8_t bq2515x_read_and_clear_interrupt(uint32_t *stats, uint32_t *flags, struct bq2515x_dev_s *dev);
 int8_t bq2515x_disable_watchdog_timers(struct bq2515x_dev_s *dev);
 int8_t bq2515x_adc_start_sampling(uint8_t channel, uint8_t interrupt, struct bq2515x_dev_s *dev);
 int8_t bq2515x_get_battery_voltage_blocking(uint32_t *val, struct bq2515x_dev_s *dev);
@@ -61,6 +62,8 @@ int8_t bq2515x_set_safety_timer(uint32_t val, struct bq2515x_dev_s *dev);
 int8_t bq2515x_enter_shipmode(struct bq2515x_dev_s *dev);
 int8_t bq2515x_get_health(uint32_t *val, struct bq2515x_dev_s *dev);
 int8_t bq2515x_get_vin_status(uint32_t *val, struct bq2515x_dev_s *dev);
+int8_t bq2515x_enable_interrupts(uint32_t mask, struct bq2515x_dev_s *dev);
+int8_t bq2515x_disable_interrupts(uint32_t mask, struct bq2515x_dev_s *dev);
 
 #ifdef __cplusplus
 }

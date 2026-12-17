@@ -30,16 +30,20 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 #include <stddef.h>
+#include <string.h>
 
 #include "nm_codec.h"
 #include "nm_pb.h"
 
 #include "application.h"
+#include "application_cfg.h"
 #include "application_comms.h"
 #include "application_mesh.h"
 
 #include "application_message.h"
 #include "application_message_decoder.h"
+
+#include "visual_notification.h"
 
 #define OSTREAM_BUFFER_SIZE (256)
 static uint8_t ostream_buffer[OSTREAM_BUFFER_SIZE];
@@ -52,29 +56,40 @@ static KeyValuePair kvp[DECODE_KEYVALUE_PAIR_SIZE];
 
 static void decode_ble_request(KeyValuePair *kvp, size_t kvp_size)
 {
+    char ip6_addr_str[LRM_IP6_ADDRESS_STRING_SIZE + 1];
     for (size_t i = 0; i < kvp_size; i++)
     {
-        if (kvp[i].key.id == APP_COMMS_MSG_KEY_SHIPMODE_SET)
+        switch (kvp[i].key.id)
         {
-            if (kvp[i].value.bool_value == true)
+        case MSG_KEY_REQ_IDENTIFY_UNICAST:
+            ByteArray_t ip6_addr_byte_array;
+            memcpy(&ip6_addr_byte_array, kvp[i].value.bytes_value.arg, sizeof(ByteArray_t));
+            if (memcmp(ip6_addr_byte_array.array, application_mesh_address_get(), LRM_IP6_ADDRESS_SIZE) == 0)
             {
-                application_event_t event = {
-                    .type = APP_EVENT_SHIPMODE_ENTER,
-                };
-                application_event_send(&event);
+                // respond locally
+                const char *device_name = NULL;
+                application_cfg_load_nonpersist(APP_CFG_DEVICE_NAME_STR, (void *)&device_name);
+                application_message_send_response_identify(0, "ble", device_name, false);
+                visual_notification_event_send(VISUAL_NOTIFICATION_IDENTIFY_UNICAST);
             }
             else
             {
-                application_event_t event = {
-                    .type = APP_EVENT_SHIPMODE_EXIT,
-                };
-                application_event_send(&event);
+                // forward the request to the appropriate node in the mesh
+                memset(ip6_addr_str, 0, sizeof(ip6_addr_str));
+                lrm_ip6_address_to_string((const lrm_ip6_address *)ip6_addr_byte_array.array, ip6_addr_str, LRM_IP6_ADDRESS_STRING_SIZE + 1);
+                application_message_send_request_identify(0, ip6_addr_str, false);
             }
-        }
+            break;
 
-        else if (kvp[i].key.id == APP_COMMS_MSG_KEY_SHIPMODE_GET)
-        {
-            application_message_send_response_shipmode(0, application_shipmode_get());
+        case MSG_KEY_REQ_IDENTIFY_MULTICAST:
+            const char *device_name = NULL;
+            application_cfg_load_nonpersist(APP_CFG_DEVICE_NAME_STR, (void *)&device_name);
+            application_message_send_request_identify(0, NULL, true);
+            application_message_send_response_identify(0, "ble", device_name, true);
+            break;
+
+        default:
+            break;
         }
     }
 }

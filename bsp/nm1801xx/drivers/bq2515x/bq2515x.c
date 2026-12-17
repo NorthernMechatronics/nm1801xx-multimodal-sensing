@@ -65,7 +65,7 @@ static uint8_t adc_ready(struct bq2515x_dev_s *dev)
 int8_t bq2515x_init(struct bq2515x_dev_s *dev)
 {
     int8_t status = BQ2515X_INTF_RET_SUCCESS;
-    uint32_t flags = 0;
+    uint32_t stats = 0, flags = 0;
 
     status = bq2515x_disable_watchdog_timers(dev);
     if (status)
@@ -91,7 +91,21 @@ int8_t bq2515x_init(struct bq2515x_dev_s *dev)
         return status;
     }
 
-    status = bq2515x_read_and_clear_interrupt(&flags, dev);
+    status = bq2515x_read_and_clear_interrupt(&stats,&flags, dev);
+    if (status)
+    {
+        return status;
+    }
+
+    // configure PMIC to enter shipmode if nMR is held low for 10 seconds
+    uint8_t val;
+    status = dev->read(BQ2515X_ICCTRL1, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+    reg_update_bit(&val, 0xC0, 0x80);
+    status = dev->write(BQ2515X_ICCTRL1, &val, 1, dev->intf_ptr);
     if (status)
     {
         return status;
@@ -100,57 +114,102 @@ int8_t bq2515x_init(struct bq2515x_dev_s *dev)
     return status;
 }
 
-int8_t bq2515x_read_and_clear_interrupt(uint32_t *flags, struct bq2515x_dev_s *dev)
+int8_t bq2515x_read_status(uint32_t *stats, struct bq2515x_dev_s *dev)
 {
     int8_t status = BQ2515X_INTF_RET_SUCCESS;
     uint8_t val;
-    status = dev->read(BQ2515X_STAT0, &val, 1, dev->intf_ptr);
-    if (status)
-    {
-        return status;
-    }
-    status = dev->read(BQ2515X_STAT1, &val, 1, dev->intf_ptr);
-    if (status)
-    {
-        return status;
-    }
+
+    *stats = 0;
     status = dev->read(BQ2515X_STAT2, &val, 1, dev->intf_ptr);
     if (status)
     {
         return status;
     }
+    *stats |= val;
 
-    *flags = 0;
+    status = dev->read(BQ2515X_STAT1, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+    *stats << 8;
+    *stats |= val;
+
+    status = dev->read(BQ2515X_STAT0, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+    *stats << 8;
+    *stats |= val;
+
+    return status;
+}
+
+int8_t bq2515x_read_and_clear_interrupt(uint32_t *stats, uint32_t *flags, struct bq2515x_dev_s *dev)
+{
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
+    uint32_t stats_reg, flags_reg;
+    uint8_t val;
+    
+    stats_reg = 0;
+    status = dev->read(BQ2515X_STAT2, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+    stats_reg |= val;
+
+    status = dev->read(BQ2515X_STAT1, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+    stats_reg <<= 8;
+    stats_reg |= val;
+
+    status = dev->read(BQ2515X_STAT0, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+    stats_reg <<= 8;
+    stats_reg |= val;
+
+    flags_reg = 0;
     status = dev->read(BQ2515X_FLAG3, &val, 1, dev->intf_ptr);
     if (status)
     {
         return status;
     }
-    *flags |= val;
+    flags_reg |= val;
 
     status = dev->read(BQ2515X_FLAG2, &val, 1, dev->intf_ptr);
     if (status)
     {
         return status;
     }
-    *flags << 8;
-    *flags |= val;
+    flags_reg <<= 8;
+    flags_reg |= val;
 
     status = dev->read(BQ2515X_FLAG1, &val, 1, dev->intf_ptr);
     if (status)
     {
         return status;
     }
-    *flags << 8;
-    *flags |= val;
+    flags_reg <<= 8;
+    flags_reg |= val;
 
     status = dev->read(BQ2515X_FLAG0, &val, 1, dev->intf_ptr);
     if (status)
     {
         return status;
     }
-    *flags << 8;
-    *flags |= val;
+    flags_reg <<= 8;
+    flags_reg |= val;
+
+    *stats = stats_reg;
+    *flags = flags_reg;
 
     return status;
 }
@@ -191,7 +250,7 @@ int8_t bq2515x_adc_start_sampling(uint8_t channel, uint8_t interrupt, struct bq2
 {
     int8_t status = BQ2515X_INTF_RET_SUCCESS;
     uint8_t reg_code;
-    uint32_t flags;
+    uint32_t stats, flags;
 
     // Enable ADC channel for VBAT
     status = dev->read(BQ2515X_ADC_READ_EN, &reg_code, 1, dev->intf_ptr);
@@ -232,7 +291,7 @@ int8_t bq2515x_adc_start_sampling(uint8_t channel, uint8_t interrupt, struct bq2
         return status;
     }
 
-    status = bq2515x_read_and_clear_interrupt(&flags, dev);
+    status = bq2515x_read_and_clear_interrupt(&stats, &flags, dev);
     if (status)
     {
         return status;
@@ -862,6 +921,148 @@ int8_t bq2515x_get_vin_status(uint32_t *val, struct bq2515x_dev_s *dev)
     }
 
     *val = (stat0 & BQ2515X_VIN_GOOD) ? 1 : 0;
+
+    return status;
+}
+
+int8_t bq2515x_enable_interrupts(uint32_t mask, struct bq2515x_dev_s *dev)
+{
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
+    uint32_t mask_val = mask;
+    uint8_t val;
+
+    status = dev->read(BQ2515X_MASK0, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    val = (uint8_t)(mask_val & 0xFF);
+    mask_val >>= 8;
+
+    status = dev->write(BQ2515X_MASK0, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+
+    status = dev->read(BQ2515X_MASK1, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    val = (uint8_t)(mask_val & 0xFF);
+    mask_val >>= 8;
+
+    status = dev->write(BQ2515X_MASK1, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+
+    status = dev->read(BQ2515X_MASK2, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    val = (uint8_t)(mask_val & 0xFF);
+    mask_val >>= 8;
+
+    status = dev->write(BQ2515X_MASK2, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+
+    status = dev->read(BQ2515X_MASK3, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    val = (uint8_t)(mask_val & 0xFF);
+
+    status = dev->write(BQ2515X_MASK3, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    return status;
+}
+
+int8_t bq2515x_disable_interrupts(uint32_t mask, struct bq2515x_dev_s *dev)
+{
+    int8_t status = BQ2515X_INTF_RET_SUCCESS;
+    uint32_t mask_val = mask;
+    uint8_t val, inv;
+
+    status = dev->read(BQ2515X_MASK0, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    val &= ~((uint8_t)(mask_val & 0xFF));
+    mask_val >>= 8;
+
+    status = dev->write(BQ2515X_MASK0, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+
+    status = dev->read(BQ2515X_MASK1, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    val &= ~((uint8_t)(mask_val & 0xFF));
+    mask_val >>= 8;
+
+    status = dev->write(BQ2515X_MASK1, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+
+    status = dev->read(BQ2515X_MASK2, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    val &= ~((uint8_t)(mask_val & 0xFF));
+    mask_val >>= 8;
+
+    status = dev->write(BQ2515X_MASK2, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+
+    status = dev->read(BQ2515X_MASK3, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
+
+    val &= ~((uint8_t)(mask_val & 0xFF));
+
+    status = dev->write(BQ2515X_MASK3, &val, 1, dev->intf_ptr);
+    if (status)
+    {
+        return status;
+    }
 
     return status;
 }

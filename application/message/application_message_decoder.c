@@ -31,24 +31,29 @@
  */
 #include <stddef.h>
 
-#include <am_util.h>
 #include "nm_util.h"
+#include <am_util.h>
+
 
 #include "nm_codec.h"
 #include "nm_pb.h"
 
+#include "application_cfg.h"
 #include "application_message.h"
+
+static uint32_t print_protobuf_decoded_message = 0;
 
 static void print_key(KeyValuePair *pair, size_t index)
 {
-    switch(pair->which_key)
+    switch (pair->which_key)
     {
     case KeyValuePair_label_tag:
         am_util_stdio_printf("  Key Label [%2d]  : %s", index, (const char *)pair->key.label.arg);
         break;
 
     case KeyValuePair_id_tag:
-        am_util_stdio_printf("  Key ID    [%2d]  : %s", index, application_message_key(pair->key.id));
+        am_util_stdio_printf(
+            "  Key ID    [%2d]  : %s", index, application_message_key(pair->key.id));
         break;
 
     default:
@@ -62,7 +67,7 @@ static void print_key(KeyValuePair *pair, size_t index)
 static void print_value(KeyValuePair *pair, size_t index)
 {
     am_util_stdio_printf("  Key Value [%2d]  : ", index);
-    switch(pair->which_value)
+    switch (pair->which_value)
     {
     case KeyValuePair_bool_value_tag:
         am_util_stdio_printf("%s", pair->value.bool_value ? "true" : "false");
@@ -117,22 +122,29 @@ static void print_key_value_pair(KeyValuePair *kvp, size_t index)
     print_value(kvp, index);
 }
 
-void application_message_print(MessageType type, uint64_t timestamp, AccessTechnology at, KeyValuePair *kvp, size_t kvp_len)
+void application_message_print(
+    MessageType type, uint64_t timestamp, AccessTechnology at, KeyValuePair *kvp, size_t kvp_len)
 {
-    am_util_stdio_printf("\r\n");
-    am_util_stdio_printf("DECODED MESSAGE :\r\n");
-    am_util_stdio_printf("Message Type      : %s\r\n", MessageType_name(type));
-    am_util_stdio_printf("Timestamp         : %llu\r\n", timestamp);
-    am_util_stdio_printf("Access Technology : %s\r\n", AccessTechnology_name(at));
-    am_util_stdio_printf("Key-Value Pair    : %u\r\n", kvp_len);
-    if (kvp_len > 0)
+    application_cfg_load_persist(APP_CFG_COMMS_PRINT_PROTOBUF_DECODED_MESSAGE,
+                                 &print_protobuf_decoded_message);
+
+    if (print_protobuf_decoded_message)
     {
-        for (size_t i = 0; i < kvp_len; i++)
+        am_util_stdio_printf("\r\n");
+        am_util_stdio_printf("DECODED MESSAGE :\r\n");
+        am_util_stdio_printf("Message Type      : %s\r\n", MessageType_name(type));
+        am_util_stdio_printf("Timestamp         : %llu\r\n", timestamp);
+        am_util_stdio_printf("Access Technology : %s\r\n", AccessTechnology_name(at));
+        am_util_stdio_printf("Key-Value Pair    : %u\r\n", kvp_len);
+        if (kvp_len > 0)
         {
-            print_key_value_pair(&kvp[i], i);
+            for (size_t i = 0; i < kvp_len; i++)
+            {
+                print_key_value_pair(&kvp[i], i);
+            }
         }
+        am_util_stdio_printf("\r\n");
     }
-    am_util_stdio_printf("\r\n");
 }
 
 // This function re-encodes a decoded KeyValuePair list for re-transmission over
@@ -141,7 +153,10 @@ void application_message_print(MessageType type, uint64_t timestamp, AccessTechn
 // output stream buffer cannot make use of the scratch buffer directly since
 // they are two separate memory regions.  This function performs a re-encode
 // that effectively copies the string or byte array into the output stream buffer.
-void application_message_reencode(KeyValuePair *src_kvp, size_t src_kvp_size, KeyValuePair *dst_kvp, size_t *dst_kvp_size)
+void application_message_reencode(KeyValuePair *src_kvp,
+                                  size_t src_kvp_size,
+                                  KeyValuePair *dst_kvp,
+                                  size_t *dst_kvp_size)
 {
     size_t index = 0;
 
@@ -164,13 +179,15 @@ void application_message_reencode(KeyValuePair *src_kvp, size_t src_kvp_size, Ke
         else if (src_kvp[i].which_value == KeyValuePair_uint32_value_tag)
         {
             nm_pb_encode_key_value_pair_key_id(&dst_kvp[index], src_kvp[i].key.id);
-            nm_pb_encode_key_value_pair_value_uint32(&dst_kvp[index], src_kvp[i].value.uint32_value);
+            nm_pb_encode_key_value_pair_value_uint32(&dst_kvp[index],
+                                                     src_kvp[i].value.uint32_value);
             index++;
         }
         else if (src_kvp[i].which_value == KeyValuePair_sint32_value_tag)
         {
             nm_pb_encode_key_value_pair_key_id(&dst_kvp[index], src_kvp[i].key.id);
-            nm_pb_encode_key_value_pair_value_sint32(&dst_kvp[index], src_kvp[i].value.sint32_value);
+            nm_pb_encode_key_value_pair_value_sint32(&dst_kvp[index],
+                                                     src_kvp[i].value.sint32_value);
             index++;
         }
         else if (src_kvp[i].which_value == KeyValuePair_float_value_tag)

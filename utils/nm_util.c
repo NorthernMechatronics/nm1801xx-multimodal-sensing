@@ -110,3 +110,8 @@ void nm_util_hexstr_to_bin(const char *hexstr, uint8_t *data, size_t *len)
         index++;
     }
 }
+
+int32_t nm_util_rand(int32_t min, int32_t max)
+{
+    return min + rand() % (max - min + 1);
+}

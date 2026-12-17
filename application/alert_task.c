@@ -29,6 +29,7 @@
  * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+#include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -38,6 +39,7 @@
 #include <task.h>
 #include <timers.h>
 
+#include <am_util.h>
 #include <am_bsp.h>
 
 #include "nm_util.h"
@@ -47,16 +49,44 @@
 #include "alert.h"
 #include "alert_task.h"
 
-#define ALERT_STATE_TRANSMIT_INTERVAL_MS (5000)
-#define ALERT_STATE_TRANSMIT_COUNT_MAX   (3)
-
 static TaskHandle_t alert_task_handle;
 static QueueHandle_t alert_queue_handle;
 static TimerHandle_t alert_timer_handle;
 
+static uint32_t alert_duration_max_ms = 8000;
+static uint32_t alert_interval_initial_ms = 2000;
+static uint32_t alert_interval_max_ms = 10000;
+static float alert_interval_backoff_factor_f = 1.5f;
+static uint32_t alert_k = 3;
+static uint32_t alert_retries;
+
 static uint8_t device_identifier[32];
-static uint32_t alert_transmit_count_down;
+
+static bool alert_state;
 static uint32_t alert_value;
+
+static uint32_t get_next_interval_ms(uint32_t retry)
+{
+    if (retry < alert_k)
+    {
+        return alert_interval_initial_ms * powf(alert_interval_backoff_factor_f, retry - 1);
+    }
+
+    return alert_interval_max_ms;
+}
+
+static uint32_t get_next_elapsed_time_ms(uint32_t retry)
+{
+    if (retry < alert_k)
+    {
+        return alert_interval_initial_ms * (powf(alert_interval_backoff_factor_f, retry) - 1) /
+               (alert_interval_backoff_factor_f - 1);
+    }
+
+    return alert_interval_initial_ms * (powf(alert_interval_backoff_factor_f, alert_k - 1) - 1) /
+               (alert_interval_backoff_factor_f - 1) +
+           (retry - alert_k + 1) * alert_interval_max_ms;
+}
 
 static void alert_timer_callback(TimerHandle_t xTimer)
 {
@@ -68,46 +98,57 @@ static void alert_timer_callback(TimerHandle_t xTimer)
 
 static void handle_alert_clear(void)
 {
+    alert_state = false;
     xTimerStop(alert_timer_handle, portMAX_DELAY);
-    alert_transmit_count_down = 0;
-    alert_value = 0;
 }
 
 static void handle_alert_trigger(uint32_t value)
 {
     alert_value = value;
-    if (alert_transmit_count_down == 0)
+
+    if (alert_state)
     {
-        alert_transmit_count_down = ALERT_STATE_TRANSMIT_COUNT_MAX;
-        alert_message_t message = {
-            .event = ALERT_EVENT_TRANSMIT,
-        };
-        alert_event_send(&message);
+        return;
     }
+
+    alert_retries = 0;
+    alert_message_t message = {
+        .event = ALERT_EVENT_TRANSMIT,
+    };
+    alert_event_send(&message);
 }
 
 static void handle_alert_transmit(void)
 {
     uint32_t current_tick = xTaskGetTickCount();
 
+    am_util_stdio_printf("\n\rTransmit Alert. Level : %u, Count: %u\n\r", alert_value, alert_retries);
+
     // multi-cast alert to the entire mesh
-    application_message_send_report_detection(current_tick, device_identifier, NULL, alert_value);
+    application_message_send_report_alert(current_tick, device_identifier, NULL, alert_value);
 
     // transmit alert over BLE connectivity
-    application_message_send_report_detection(current_tick, "local", "ble", alert_value);
+    application_message_send_report_alert(current_tick, "local", "ble", alert_value);
 
-    alert_transmit_count_down--;
-    if (alert_transmit_count_down > 0)
+    alert_retries++;
+    uint32_t interval_ms = get_next_interval_ms(alert_retries);
+    uint32_t elapsed_time_ms = get_next_elapsed_time_ms(alert_retries);
+
+    if (elapsed_time_ms > alert_duration_max_ms)
     {
-        xTimerChangePeriod(
-            alert_timer_handle, pdMS_TO_TICKS(ALERT_STATE_TRANSMIT_INTERVAL_MS), portMAX_DELAY);
+        alert_message_t message = {
+            .event = ALERT_EVENT_CLEAR,
+        };
+        alert_event_send(&message);
+    }
+    else
+    {
+        xTimerChangePeriod(alert_timer_handle, pdMS_TO_TICKS(interval_ms), portMAX_DELAY);
     }
 }
 
 static void alert_task_setup(void)
 {
-    alert_transmit_count_down = 0;
-    alert_value = 0;
     nm_util_device_id(device_identifier);
 }
 
@@ -149,8 +190,9 @@ static void alert_task(void *pvParameters)
 
 void alert_task_create(uint32_t priority)
 {
+    alert_state = false;
     alert_timer_handle = xTimerCreate("Alert Timer",
-                                      pdMS_TO_TICKS(ALERT_STATE_TRANSMIT_INTERVAL_MS),
+                                      pdMS_TO_TICKS(1000),
                                       pdFALSE,
                                       NULL,
                                       alert_timer_callback);
@@ -178,4 +220,23 @@ void alert_event_send(alert_message_t *event)
         // Return immediately if the queue is full.
         xQueueSend(alert_queue_handle, event, 0);
     }
+}
+
+void alert_settings_get(alert_settings_t *settings)
+{
+    settings->duration_max_ms = alert_duration_max_ms;
+    settings->interval_initial_ms = alert_interval_initial_ms;
+    settings->interval_max_ms = alert_interval_max_ms;
+    settings->interval_backoff_factor_f = alert_interval_backoff_factor_f;
+}
+
+void alert_settings_set(const alert_settings_t *settings)
+{
+    alert_duration_max_ms = settings->duration_max_ms;
+    alert_interval_initial_ms = settings->interval_initial_ms;
+    alert_interval_max_ms = settings->interval_max_ms;
+    alert_interval_backoff_factor_f = settings->interval_backoff_factor_f;
+
+    alert_k = (uint32_t)ceil(logf(alert_interval_max_ms / alert_interval_initial_ms) /
+                       logf(alert_interval_backoff_factor_f));
 }

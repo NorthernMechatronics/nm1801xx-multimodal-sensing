@@ -111,20 +111,16 @@ static bool decode_bytes_value(pb_istream_t *stream, const pb_field_t *field, vo
     // } ByteArray_t;
     //
     memcpy(ptr, &len, sizeof(size_t));    
-    // the array pointer is stored later but we need to advance
-    // forward by the entire struct size.
+
+    // // the array pointer is stored later but we need to advance
+    // // forward by the entire struct size.
     ptr += sizeof(ByteArray_t);
 
-    uint64_t value;
-    for (size_t i = 0; i < len; i++)
+    if (!pb_read(stream, ptr, len))
     {
-        if (!pb_decode_varint(stream, &value))
-        {
-            return false;
-        }
-        *ptr = (uint8_t)(value & 0xFF);
-        ptr++;
+        return false;
     }
+    ptr += len;
 
     // advance pointer to the end of the memory buffer for subsequent
     // decode operations

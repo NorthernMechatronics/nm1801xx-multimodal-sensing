@@ -45,6 +45,7 @@
 
 #include "application.h"
 #include "application_ai.h"
+#include "application_cfg.h"
 
 #include "acoustic_model.h"
 
@@ -71,8 +72,10 @@ alignas(tflite::MicroInterpreter) static uint8_t
     interpreter_buffer[sizeof(tflite::MicroInterpreter)];
 alignas(AcousticOpResolver) static uint8_t resolver_buffer[sizeof(AcousticOpResolver)];
 
-static uint32_t detection_hysteresis;
+static uint32_t frame_energy_threshold;
 static uint32_t detection_threshold;
+static uint32_t detection_hysteresis;
+static uint32_t detection_hysteresis_threshold;
 
 TfLiteStatus RegisterOps(AcousticOpResolver *op_resolver)
 {
@@ -88,7 +91,7 @@ TfLiteStatus RegisterOps(AcousticOpResolver *op_resolver)
 void application_ai_setup(void)
 {
     detection_hysteresis = 0;
-    detection_threshold = INFERENCE_HYSTERESIS_THRESHOLD;
+    detection_hysteresis_threshold = INFERENCE_HYSTERESIS_THRESHOLD;
 
     const tflite::Model *model = tflite::GetModel(acoustic_tflite);
 
@@ -144,9 +147,14 @@ void application_ai_infer(uint8_t *frame_data, uint32_t frame_energy)
 {
     int32_t delta = 0;
 
-    if (frame_energy <= 200000)
+    application_cfg_load_nonpersist(APP_CFG_ACOUSTIC_FRAME_ENERGY_THRESHOLD, &frame_energy_threshold);
+    application_cfg_load_nonpersist(APP_CFG_ACOUSTIC_INFERENCE_DETECTION_THRESHOLD, &detection_threshold);
+    application_cfg_load_nonpersist(APP_CFG_ACOUSTIC_INFERENCE_HYSTERESIS_THRESHOLD, &detection_hysteresis_threshold);
+
+    if (frame_energy <= frame_energy_threshold)
     {
-        am_util_stdio_printf("Frame Energy below threshold: %7u                             \r", frame_energy);
+        // am_util_stdio_printf("\x1b[2K\r");
+        // am_util_stdio_printf("Frame Energy below threshold: %7u                             \r", frame_energy);
         if (detection_hysteresis > 0)
         {
             detection_hysteresis--;
@@ -159,18 +167,15 @@ void application_ai_infer(uint8_t *frame_data, uint32_t frame_energy)
 
     uint8_t *out = tflite::GetTensorData<uint8_t>(output_tensor);
 
-    am_util_stdio_printf("frame energy: %u, %s: %3u, %s: %3u", frame_energy, labels[0], out[0], labels[1], out[1]);
-
     if (out[1] > out[0])
     {
         delta = out[1] - out[0];
-        if (delta < INFERENCE_DETECTION_THRESHOLD)
+        if (delta < detection_threshold)
         {
-            am_util_stdio_printf("                              \r");
             return;
         }
 
-        if (detection_hysteresis < detection_threshold)
+        if (detection_hysteresis < detection_hysteresis_threshold)
         {
             detection_hysteresis++;
         }
@@ -182,19 +187,14 @@ void application_ai_infer(uint8_t *frame_data, uint32_t frame_energy)
             detection_hysteresis--;
         }
     }
-    am_util_stdio_printf(", det: %d", detection_hysteresis);
 
-    if (detection_hysteresis >= detection_threshold)
+    if (detection_hysteresis >= detection_hysteresis_threshold)
     {
         application_event_t event = {
             .type = APP_EVENT_SIGNAL_DETECTED,
-            .payload = (uint8_t *)delta
+            .payload = (uint8_t *)frame_energy
         };
         application_event_send(&event);
-        am_util_stdio_printf(" detected  \r");
-    }
-    else
-    {
-        am_util_stdio_printf("           \r");
+        am_util_stdio_printf("\r\n\r\nSignal Detected: %d, Frame energy: %u, %s: %3u, %s: %3u\r\n\r\n", detection_hysteresis, frame_energy, labels[0], out[0], labels[1], out[1]);
     }
 }

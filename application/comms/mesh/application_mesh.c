@@ -42,6 +42,7 @@
 #include "led.h"
 
 #include "application.h"
+#include "application_cfg.h"
 #include "application_mesh.h"
 
 #define UDP_PAYLOAD_MAX_SIZE (128)
@@ -69,6 +70,8 @@ static const uint32_t radio_bandwidth = 500;
 static const uint32_t radio_transmit_power_dbm = 22;
 static const uint32_t radio_frequency_hz = 915000000;
 
+static char ip6_address_string[LRM_IP6_ADDRESS_STRING_SIZE+1];
+
 static lrm_udp_socket udp_socket;
 static char udp_bind_rx_address[] = "::";
 static char udp_bind_tx_address[] = "ff03::1";
@@ -79,6 +82,8 @@ static uint8_t udp_downlink_payload[UDP_PAYLOAD_MAX_SIZE];
 static lrm_context_t *lrm_context_handle;
 
 static mesh_decoder_handler_t mesh_decoder = NULL;
+
+static uint32_t print_radio_message = 0;
 
 static void on_mesh_role_changed(lrm_context_t *context, lrm_device_role_e role)
 {
@@ -294,20 +299,42 @@ const lrm_ip6_address *application_mesh_address_get(void)
     return address;
 }
 
+const char *application_mesh_address_string_get(void)
+{
+    const lrm_ip6_address *address = NULL;
+
+    if (lrm_is_network_started(lrm_context_handle) == false)
+    {
+        return NULL;
+    }
+
+    lrm_ip6_address_get(lrm_context_handle, LRM_IP6_ADDR_TYPE_MESH_LOCAL, &address);
+
+    memset(ip6_address_string, 0, LRM_IP6_ADDRESS_STRING_SIZE+1);
+    lrm_ip6_address_to_string(address, ip6_address_string, LRM_IP6_ADDRESS_STRING_SIZE);
+
+    return ip6_address_string;
+}
+
 void application_mesh_process_receive(void)
 {
     char ip6_str[LRM_IP6_ADDRESS_STRING_SIZE];
     lrm_ip6_address_to_string(
         (const lrm_ip6_address *)udp_downlink_packet.addr, ip6_str, LRM_IP6_ADDRESS_STRING_SIZE);
 
-    am_util_stdio_printf("\r\n");
-    am_util_stdio_printf("MESH RAW RX\r\n");
-    am_util_stdio_printf("FROM    : %s\r\n", ip6_str);
-    am_util_stdio_printf("PORT    : %d\r\n", udp_downlink_packet.port);
-    am_util_stdio_printf("RSSI    : %d\r\n", udp_downlink_packet.rssi);
-    am_util_stdio_printf("PAYLOAD : %d\r\n", udp_downlink_packet.size);
-    nm_util_print_byte_array(udp_downlink_payload, udp_downlink_packet.size, ' ', 16);
-    am_util_stdio_printf("\r\n");
+    application_cfg_load_nonpersist(APP_CFG_COMMS_PRINT_RADIO_MESSAGE, &print_radio_message);
+
+    if (print_radio_message)
+    {
+        am_util_stdio_printf("\r\n");
+        am_util_stdio_printf("MESH RAW RX\r\n");
+        am_util_stdio_printf("FROM    : %s\r\n", ip6_str);
+        am_util_stdio_printf("PORT    : %d\r\n", udp_downlink_packet.port);
+        am_util_stdio_printf("RSSI    : %d\r\n", udp_downlink_packet.rssi);
+        am_util_stdio_printf("PAYLOAD : %d\r\n", udp_downlink_packet.size);
+        nm_util_print_byte_array(udp_downlink_payload, udp_downlink_packet.size, ' ', 16);
+        am_util_stdio_printf("\r\n");
+    }
 
     if (mesh_decoder)
     {

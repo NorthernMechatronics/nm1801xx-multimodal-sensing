@@ -50,7 +50,16 @@ typedef struct {
     uint32_t payload;
 } alert_message_t;
 
+typedef struct {
+    uint32_t duration_max_ms;
+    uint32_t interval_initial_ms;
+    uint32_t interval_max_ms;
+    float interval_backoff_factor_f;
+} alert_settings_t;
+
 extern void alert_event_send(alert_message_t *event);
+extern void alert_settings_get(alert_settings_t *settings);
+extern void alert_settings_set(const alert_settings_t *settings);
 
 #ifdef __cplusplus
 }

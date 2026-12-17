@@ -168,7 +168,10 @@ target_include_directories(
     ${PROJECT_SOURCE_DIR}/application/comms/mesh
     ${PROJECT_SOURCE_DIR}/application/message
 
+    ${PROJECT_SOURCE_DIR}/config
+
     ${PROJECT_SOURCE_DIR}/utils
+    ${PROJECT_SOURCE_DIR}/utils/littlefs
 
     ${PROJECT_SOURCE_DIR}/dsp
     ${PROJECT_SOURCE_DIR}/dsp/acoustic
@@ -244,6 +247,8 @@ target_sources(
     application/message/decoder_mesh.c
 
     application/alert_task.c
+    application/application_cfg.c
+    application/application_cfg_defs.c
     application/visual_notification_task.c
 
     dsp/acoustic/acoustic.c
@@ -276,6 +281,11 @@ target_sources(
     comms/ble/svc/svc_nm_dx.c
 
     utils/nm_util.c
+    utils/littlefs/lfs_hal.c
+    utils/littlefs/lfs_util.c
+    utils/littlefs/lfs.c
+
+    config/config_store.c
 )
 
 add_custom_command(

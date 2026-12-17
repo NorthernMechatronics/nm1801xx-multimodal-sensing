@@ -1,0 +1,4 @@
+loadbin nm1801xx-multimodal-sensing-dev_PCB2004950_Debug.bin, 0xc000
+r
+g
+q

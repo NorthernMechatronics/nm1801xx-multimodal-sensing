@@ -52,6 +52,7 @@ extern void application_mesh_start(void);
 extern void application_mesh_stop(void);
 extern bool application_mesh_is_active(void);
 extern const lrm_ip6_address* application_mesh_address_get(void);
+extern const char *application_mesh_address_string_get(void);
 
 #ifdef __cplusplus
 }

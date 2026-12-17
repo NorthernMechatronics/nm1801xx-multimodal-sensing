@@ -1,0 +1,1 @@
+jlink -device AMA3B1KK-KBR -commandfile flash_info0.jlink

@@ -43,6 +43,9 @@ extern const led_sequence_t led_effect_pulse1;
 extern const led_sequence_t led_effect_pulse2;
 extern const led_sequence_t led_effect_pulse3;
 extern const led_sequence_t led_effect_sos;
+extern const led_sequence_t led_effect_breathing_pulse1;
+extern const led_sequence_t led_effect_breathing_pulse2;
+extern const led_sequence_t led_effect_breathing_pulse3;
 
 #ifdef __cplusplus
 }

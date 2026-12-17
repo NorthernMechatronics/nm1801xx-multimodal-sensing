@@ -91,6 +91,8 @@ extern void ble_app_auto_advertisement(uint32_t enabled);
  */
 extern void ble_app_start(void);
 
+extern void ble_app_set_device_name(const char *name, size_t len);
+
 #ifdef __cplusplus
 }
 #endif

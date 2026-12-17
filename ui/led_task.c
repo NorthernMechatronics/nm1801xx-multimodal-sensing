@@ -355,6 +355,9 @@ static void led_task_setup(void)
     led_register_effect(&led_effect_id[LED_EFFECT_PULSE2], &led_effect_pulse2);
     led_register_effect(&led_effect_id[LED_EFFECT_PULSE3], &led_effect_pulse3);
     led_register_effect(&led_effect_id[LED_EFFECT_SOS], &led_effect_sos);
+    led_register_effect(&led_effect_id[LED_EFFECT_BREATHING_PULSE1], &led_effect_breathing_pulse1);
+    led_register_effect(&led_effect_id[LED_EFFECT_BREATHING_PULSE2], &led_effect_breathing_pulse2);
+    led_register_effect(&led_effect_id[LED_EFFECT_BREATHING_PULSE3], &led_effect_breathing_pulse3);
 }
 
 static void led_task_loop(void)

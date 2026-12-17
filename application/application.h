@@ -48,8 +48,6 @@ typedef enum {
     APP_EVENT_RX_LORAWAN,
     APP_EVENT_RX_MESH,
     APP_EVENT_TELEMETRY_TIMEOUT,
-    APP_EVENT_SHIPMODE_ENTER,
-    APP_EVENT_SHIPMODE_EXIT,
     APP_EVENT_DEVICE_RESET,
     APP_EVENT_DSP_START,
     APP_EVENT_DSP_STOP,
@@ -71,8 +69,7 @@ typedef struct {
 } application_event_t;
 
 extern void application_event_send(application_event_t *event);
-extern void application_shipmode_set(bool enable);
-extern uint32_t application_shipmode_get(void);
+extern void application_alert_update_parameters(void);
 
 extern void application_button_setup(void);
 extern void application_cli_setup(void);

@@ -43,8 +43,17 @@
 
 #include "nm_util.h"
 
+#include "nm_pb.h"
+
+#include "lrm_api.h"
+
+#include "bq2515x_defs.h"
+#include "bq2515x.h"
+#include "bq2515x_hal.h"
+
 #include "gas.h"
 #include "imu.h"
+#include "led.h"
 #include "pmic.h"
 
 #include "alert.h"
@@ -53,23 +62,45 @@
 #include "application.h"
 #include "application_ai.h"
 #include "application_ble.h"
+#include "application_cfg.h"
 #include "application_comms.h"
-#include "application_comms_cli.h"
 #include "application_dsp.h"
 #include "application_motion.h"
 #include "application_message.h"
-#include "application_message_cli.h"
 #include "application_task.h"
-#include "application_task_cli.h"
 
 #define DEFAULT_RAT                        APP_RAT_MESH
-#define TELEMETRY_REPORTING_INTERVAL_MS    (300000)
 
 static TaskHandle_t application_task_handle;
 static QueueHandle_t application_task_queue;
 static TimerHandle_t telemetry_timer_handle;
 
 static uint8_t device_identifier[32];
+
+static void on_pmic_charging_status_interrupt(uint32_t charging_status)
+{
+
+    if (charging_status == BQ2515X_CHRG_STAT_FULL)
+    {
+        visual_notification_event_send(VISUAL_NOTIFICATION_CHARGING_COMPLETE);
+    }
+    else if (charging_status == BQ2515X_CHRG_STAT_CHARGING)
+    {
+        visual_notification_event_send(VISUAL_NOTIFICATION_CHARGING);
+    }
+    else
+    {
+        visual_notification_event_send(VISUAL_NOTIFICATION_NOT_CHARGING);
+    }
+}
+
+static void on_pmic_shipmode_interrupt(uint32_t flags)
+{
+    if (flags & 0x01000000)
+    {
+        application_led_set_effect(LED_EFFECT_ON);
+    }
+}
 
 static void on_telemetry_timeout(TimerHandle_t handle)
 {
@@ -91,35 +122,38 @@ static void handle_telemetry_timeout(void)
     gas_measure(&measurement);
     am_hal_gpio_state_write(AM_BSP_GPIO_nGAS_EN, AM_HAL_GPIO_OUTPUT_SET);
 
+    struct bq2515x_dev_s bq2515x_dev;
+    uint32_t battery_voltage_uv;
+    bq2515x_interface_init(&bq2515x_dev);
+    bq2515x_get_battery_voltage_blocking(&battery_voltage_uv, &bq2515x_dev);
+    bq2515x_interface_deinit(&bq2515x_dev);
+
+    float battery_voltage = battery_voltage_uv / 1000000.0f;
+
     application_message_send_report_telemetry(0,
                                               device_identifier,
                                               NULL,
+                                              battery_voltage,
                                               measurement.temperature,
                                               measurement.humidity,
                                               measurement.pressure);
     application_message_send_report_telemetry(0,
                                               "local",
                                               "ble",
+                                              battery_voltage,
                                               measurement.temperature,
                                               measurement.humidity,
                                               measurement.pressure);
-    xTimerChangePeriod(
-        telemetry_timer_handle, pdMS_TO_TICKS(TELEMETRY_REPORTING_INTERVAL_MS), portMAX_DELAY);
 
-    am_util_stdio_printf("\r\nTelemetry report sent: temperature=%.2f, humidity=%.2f, pressure=%.2f\r\n\r\n",
+    uint32_t reporting_interval_ms;
+    application_cfg_load_nonpersist(APP_CFG_REPORTING_INTERVAL_MS, &reporting_interval_ms);
+    xTimerChangePeriod(telemetry_timer_handle, pdMS_TO_TICKS(reporting_interval_ms), portMAX_DELAY);
+
+    am_util_stdio_printf("\r\nTelemetry report sent: battery_voltage=%.2f, temperature=%.2f, humidity=%.2f, pressure=%.2f\r\n\r\n",
+                          (double)battery_voltage,
                           (double)measurement.temperature,
                           (double)measurement.humidity,
                           (double)measurement.pressure);
-}
-
-static void handle_shipmode_enter(void)
-{
-    application_shipmode_set(true);
-}
-
-static void handle_shipmode_exit(void)
-{
-    application_shipmode_set(false);
 }
 
 static void handle_dsp_start(void)
@@ -159,14 +193,14 @@ static void handle_dsp_processing_complete(void)
     application_ai_infer(frame_data, frame_energy);
 }
 
-static void handle_signal_detected(int32_t detection_level)
+static void handle_signal_detection_trigger(int32_t detection_level)
 {
     alert_message_t alert_message = {
         .event = ALERT_EVENT_TRIGGER,
         .payload = detection_level,
     };
     alert_event_send(&alert_message);
-    visual_notification_event_send(VISUAL_NOTIFICATION_SIGNAL_DETECTED);
+    visual_notification_event_send(VISUAL_NOTIFICATION_SIGNAL_DETECTION_TRIGGER);
 }
 
 static void handle_received_report_message(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size)
@@ -186,8 +220,8 @@ static void handle_received_report_message(AccessTechnology at, KeyValuePair *kv
 
         switch (kvp[i].key.id)
         {
-        case APP_COMMS_MSG_KEY_SIGNAL_DETECTED:
-            visual_notification_event_send(VISUAL_NOTIFICATION_SIGNAL_DETECTION_RECEIVED);
+        case MSG_KEY_PARAM_ALERT_LEVEL:
+            visual_notification_event_send(VISUAL_NOTIFICATION_SIGNAL_DETECTION_RECEIVE);
             break;
 
         default:
@@ -195,6 +229,63 @@ static void handle_received_report_message(AccessTechnology at, KeyValuePair *kv
         }
     }
 }
+
+static void handle_received_request_message(AccessTechnology at, KeyValuePair *kvp, size_t kvp_size)
+{
+    // we will only handle multicast downlink from the mesh
+    if (at != ACCESS_TECHNOLOGY_LORA)
+    {
+        return;
+    }
+
+    for (size_t i = 0; i < kvp_size; i++)
+    {
+        if (kvp[i].which_key != KeyValuePair_id_tag)
+        {
+            continue;
+        }
+
+        if (kvp[i].key.id == MSG_KEY_REQ_IDENTIFY_UNICAST)
+        {
+            visual_notification_event_send(VISUAL_NOTIFICATION_IDENTIFY_UNICAST);
+
+            uint8_t ip6_address[LRM_IP6_ADDRESS_SIZE];
+            uint8_t ip6_address_str[LRM_IP6_ADDRESS_STRING_SIZE];
+            ByteArray_t *byte_array;
+            byte_array = (ByteArray_t *)kvp[i].value.bytes_value.arg;
+            memcpy(ip6_address, byte_array->array, LRM_IP6_ADDRESS_SIZE);
+            lrm_ip6_address_to_string((lrm_ip6_address *)ip6_address, ip6_address_str, LRM_IP6_ADDRESS_STRING_SIZE);
+
+            const char *device_name = NULL;
+            application_cfg_load_nonpersist(APP_CFG_DEVICE_NAME_STR, (void *)&device_name);
+
+            uint32_t jitter_max, jitter;
+            application_cfg_load_nonpersist(APP_CFG_COMMS_TRANSMIT_JITTER_MAX_MS, &jitter_max);
+            jitter = (uint32_t)nm_util_rand(500, jitter_max);
+            vTaskDelay(pdMS_TO_TICKS(jitter));
+            application_message_send_response_identify(0, ip6_address_str, device_name, true);
+        }
+        else if (kvp[i].key.id == MSG_KEY_REQ_IDENTIFY_MULTICAST)
+        {
+            uint8_t ip6_address[LRM_IP6_ADDRESS_SIZE];
+            uint8_t ip6_address_str[LRM_IP6_ADDRESS_STRING_SIZE];
+            ByteArray_t *byte_array;
+            byte_array = (ByteArray_t *)kvp[i].value.bytes_value.arg;
+            memcpy(ip6_address, byte_array->array, LRM_IP6_ADDRESS_SIZE);
+            lrm_ip6_address_to_string((lrm_ip6_address *)ip6_address, ip6_address_str, LRM_IP6_ADDRESS_STRING_SIZE);
+
+            const char *device_name = NULL;
+            application_cfg_load_nonpersist(APP_CFG_DEVICE_NAME_STR, (void *)&device_name);
+
+            uint32_t jitter_max, jitter;
+            application_cfg_load_nonpersist(APP_CFG_COMMS_TRANSMIT_JITTER_MAX_MS, &jitter_max);
+            jitter = (uint32_t)nm_util_rand(1000, jitter_max);
+            vTaskDelay(pdMS_TO_TICKS(jitter));
+            application_message_send_response_identify(0, ip6_address_str, device_name, true);
+        }
+    }
+}
+
 
 static void setup_device_id(void)
 {
@@ -222,15 +313,14 @@ static void application_task_setup(void)
 
     application_led_setup();
     application_button_setup();
+    application_cfg_init();
 
     pmic_setup();
     pmic_constant_charge_current_write(500000);
 
-    application_message_setup();
-    application_message_service_report_register(handle_received_report_message);
-
-    application_comms_setup();
-    application_comms_rat_enable(DEFAULT_RAT);
+    pmic_interrupt_charging_status_register(on_pmic_charging_status_interrupt);
+    pmic_interrupt_shipmode_register(on_pmic_shipmode_interrupt);
+    pmic_interrupt_enable();
 
     application_motion_setup();
 
@@ -238,15 +328,30 @@ static void application_task_setup(void)
     application_dsp_print_config();
     application_ai_setup();
 
+    application_message_setup();
+    application_message_service_report_register(handle_received_report_message);
+    application_message_service_request_register(handle_received_request_message);
+
+    application_comms_setup();
+    application_comms_rat_enable(DEFAULT_RAT);
+
+    application_alert_update_parameters();
+
     application_cli_setup();
 
     application_event_t event = {
-        .type = APP_EVENT_MOTION_START,
+        .type = APP_EVENT_DSP_START,
         .payload = NULL
     };
     application_event_send(&event);
 
-    xTimerStart(telemetry_timer_handle, portMAX_DELAY);
+    uint32_t visual_notification_duration_ms;
+    application_cfg_load_nonpersist(APP_CFG_VISUAL_INDICATION_DURATION_MS, &visual_notification_duration_ms);
+    visual_notification_duration_set(visual_notification_duration_ms);
+
+    uint32_t reporting_interval_ms;
+    application_cfg_load_nonpersist(APP_CFG_REPORTING_INTERVAL_MS, &reporting_interval_ms);
+    xTimerChangePeriod(telemetry_timer_handle, pdMS_TO_TICKS(reporting_interval_ms), portMAX_DELAY);
 }
 
 static void application_task_loop(void)
@@ -282,14 +387,6 @@ static void application_task_loop(void)
         handle_telemetry_timeout();
         break;
 
-    case APP_EVENT_SHIPMODE_ENTER:
-        handle_shipmode_enter();
-        break;
-
-    case APP_EVENT_SHIPMODE_EXIT:
-        handle_shipmode_exit();
-        break;
-
     case APP_EVENT_DEVICE_RESET:
         NVIC_SystemReset();
         break;
@@ -323,7 +420,7 @@ static void application_task_loop(void)
         break;
 
     case APP_EVENT_SIGNAL_DETECTED:
-        handle_signal_detected((int32_t)event.payload);
+        handle_signal_detection_trigger((int32_t)event.payload);
         break;
 
     default:
@@ -343,7 +440,7 @@ static void application_task(void *parameter)
 void application_task_create(uint32_t priority)
 {
     telemetry_timer_handle = xTimerCreate("report",
-                                          pdMS_TO_TICKS(TELEMETRY_REPORTING_INTERVAL_MS),
+                                          pdMS_TO_TICKS(600000),
                                           pdFALSE,
                                           NULL,
                                           on_telemetry_timeout);
@@ -373,28 +470,14 @@ void application_event_send(application_event_t *event)
     }
 }
 
-void application_shipmode_set(bool enable)
+void application_alert_update_parameters(void)
 {
-    if (enable)
-    {
-        xTimerStop(telemetry_timer_handle, portMAX_DELAY);
-        application_comms_rat_disable(DEFAULT_RAT);
-    }
-    else
-    {
-        xTimerChangePeriod(
-            telemetry_timer_handle, pdMS_TO_TICKS(TELEMETRY_REPORTING_INTERVAL_MS), portMAX_DELAY);
-        application_comms_rat_enable(DEFAULT_RAT);
-    }
-}
+    alert_settings_t settings;
 
-uint32_t application_shipmode_get(void)
-{
-    bool lorawan_active = false;
-    bool mesh_active = false;
+    application_cfg_load_nonpersist(APP_CFG_ALERT_DURATION_MAX_MS, &settings.duration_max_ms);
+    application_cfg_load_nonpersist(APP_CFG_ALERT_INTERVAL_INITIAL_MS, &settings.interval_initial_ms);
+    application_cfg_load_nonpersist(APP_CFG_ALERT_INTERVAL_MAX_MS, &settings.interval_max_ms);
+    application_cfg_load_nonpersist(APP_CFG_ALERT_INTERVAL_BACKOFF_FACTOR_F, &settings.interval_backoff_factor_f);
 
-    lorawan_active = application_comms_rat_is_active(APP_RAT_LORAWAN);
-    mesh_active = application_comms_rat_is_active(APP_RAT_MESH);
-
-    return (lorawan_active != true) && (mesh_active != true);
+    alert_settings_set(&settings);
 }

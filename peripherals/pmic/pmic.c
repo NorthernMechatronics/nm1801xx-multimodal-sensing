@@ -29,10 +29,44 @@
  * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+#include <stddef.h>
+
+#include <am_mcu_apollo.h>
+#include <am_bsp.h>
+
 #include "bq2515x.h"
 #include "bq2515x_hal.h"
 
 #include "pmic.h"
+
+static pmic_interrupt_handler_t charging_status_interrupt_handler = NULL;
+static pmic_interrupt_handler_t shipmode_interrupt_handler = NULL;
+
+static void pmic_interrupt_handler(void)
+{
+    AM_HAL_GPIO_MASKCREATE(sMasknInt);
+    AM_HAL_GPIO_MASKBIT(psMasknInt, AM_BSP_GPIO_BATT_CHR_nINT);
+    am_hal_gpio_interrupt_clear(psMasknInt);
+
+    struct bq2515x_dev_s bq2515x_dev;
+    uint32_t charging_status;
+    uint32_t stats, flags;
+
+    bq2515x_interface_init(&bq2515x_dev);
+    bq2515x_get_charging_status(&charging_status, &bq2515x_dev);
+    bq2515x_read_and_clear_interrupt(&stats, &flags, &bq2515x_dev);
+    bq2515x_interface_deinit(&bq2515x_dev);
+
+    if (charging_status_interrupt_handler)
+    {
+        charging_status_interrupt_handler(charging_status);
+    }
+
+    if (shipmode_interrupt_handler)
+    {
+        shipmode_interrupt_handler(flags);
+    }
+}
 
 void pmic_setup(void)
 {
@@ -42,6 +76,8 @@ void pmic_setup(void)
     bq2515x_interface_init(&bq2515x_dev);
     status = bq2515x_init(&bq2515x_dev);
     bq2515x_interface_deinit(&bq2515x_dev);
+
+    bq2515x_int_register_handler(pmic_interrupt_handler);
 }
 
 void pmic_enter_ship_mode()
@@ -97,4 +133,24 @@ void pmic_safety_timer_read(uint32_t *val)
     bq2515x_interface_init(&bq2515x_dev);
     bq2515x_get_safety_timer(val, &bq2515x_dev);
     bq2515x_interface_deinit(&bq2515x_dev);
+}
+
+void pmic_interrupt_charging_status_register(pmic_interrupt_handler_t handler)
+{
+    charging_status_interrupt_handler = handler;
+}
+
+void pmic_interrupt_shipmode_register(pmic_interrupt_handler_t handler)
+{
+    shipmode_interrupt_handler = handler;
+}
+
+void pmic_interrupt_enable(void)
+{
+    bq2515x_int_enable();
+}
+
+void pmic_interrupt_disable(void)
+{
+    bq2515x_int_disable();
 }

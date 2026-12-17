@@ -46,7 +46,11 @@ int8_t bq2515x_interface_deinit(struct bq2515x_dev_s *dev);
 int8_t bq2515x_gpio_init();
 int8_t bq2515x_gpio_deinit();
 int8_t bq2515x_int_register_handler(bq2515x_handler_t handler);
+int8_t bq2515x_int_enable(void);
+int8_t bq2515x_int_disable(void);
 int8_t bq2515x_pg_register_handler(bq2515x_handler_t handler);
+int8_t bq2515x_pg_enable(void);
+int8_t bq2515x_pg_disable(void);
 
 int8_t bq2515x_nce_read(uint8_t *state, void *intf_ptr);
 int8_t bq2515x_nce_write(uint8_t state, void *intf_ptr);

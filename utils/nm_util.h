@@ -42,6 +42,7 @@ extern "C" {
 extern void nm_util_device_id(uint8_t *device_identifier);
 extern void nm_util_print_byte_array(const uint8_t *data, size_t len, char delimit, size_t linewidth);
 extern void nm_util_hexstr_to_bin(const char *hexstr, uint8_t *data, size_t *len);
+extern int32_t nm_util_rand(int32_t min, int32_t max);
 
 #ifdef __cplusplus
 }

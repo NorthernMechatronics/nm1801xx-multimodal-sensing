@@ -41,6 +41,7 @@
 #include "lorawan_task.h"
 
 #include "application.h"
+#include "application_cfg.h"
 #include "application_lorawan.h"
 
 #define LORAWAN_PM_ENABLE (1)
@@ -69,6 +70,8 @@ static volatile uint32_t lorawan_joining;
 static uint32_t lorawan_stack_started = 0;
 
 static lorawan_decoder_handler_t lorawan_decoder = NULL;
+
+static uint32_t print_radio_message = 0;
 
 static void on_lorawan_join_request(LmHandlerJoinParams_t *params)
 {
@@ -222,17 +225,20 @@ bool application_lorawan_is_active(void)
 
 void application_lorawan_process_receive(void)
 {
-    am_util_stdio_printf("\r\n");
-    am_util_stdio_printf("LoRaWAN RAW RX\r\n");
-    am_util_stdio_printf("COUNTER : %d\r\n", lorawan_downlink_packet.counter);
-    am_util_stdio_printf("SLOT    : %d\r\n", lorawan_downlink_packet.slot);
-    am_util_stdio_printf("DR      : %d\r\n", lorawan_downlink_packet.dr);
-    am_util_stdio_printf("PORT    : %d\r\n", lorawan_downlink_packet.port);
-    am_util_stdio_printf("RSSI    : %d\r\n", lorawan_downlink_packet.rssi);
-    am_util_stdio_printf("SNR     : %d\r\n", lorawan_downlink_packet.snr);
-    am_util_stdio_printf("PAYLOAD : %d\r\n", lorawan_downlink_packet.size);
-    nm_util_print_byte_array(lorawan_downlink_payload, lorawan_downlink_packet.size, ' ', 16);
-    am_util_stdio_printf("\r\n");
+    if (print_radio_message)
+    {
+        am_util_stdio_printf("\r\n");
+        am_util_stdio_printf("LoRaWAN RAW RX\r\n");
+        am_util_stdio_printf("COUNTER : %d\r\n", lorawan_downlink_packet.counter);
+        am_util_stdio_printf("SLOT    : %d\r\n", lorawan_downlink_packet.slot);
+        am_util_stdio_printf("DR      : %d\r\n", lorawan_downlink_packet.dr);
+        am_util_stdio_printf("PORT    : %d\r\n", lorawan_downlink_packet.port);
+        am_util_stdio_printf("RSSI    : %d\r\n", lorawan_downlink_packet.rssi);
+        am_util_stdio_printf("SNR     : %d\r\n", lorawan_downlink_packet.snr);
+        am_util_stdio_printf("PAYLOAD : %d\r\n", lorawan_downlink_packet.size);
+        nm_util_print_byte_array(lorawan_downlink_payload, lorawan_downlink_packet.size, ' ', 16);
+        am_util_stdio_printf("\r\n");
+    }
 
     if (lorawan_decoder)
     {

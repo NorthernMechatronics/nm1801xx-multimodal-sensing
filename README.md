@@ -37,8 +37,9 @@ an IMU, acoustic signature detection using DSP and Tensorflow, and
 
 | Button | Sequence     | Descripton                             |
 | ------ | ------------ | -------------------------------------- |
-| 0      | single press | toggle acoustic signature detection    |
-| 0      | double press | trigger telemetry transmit             |
+| 0      | single press       | trigger telemetry transmit             |
+| 0      | double short press | toggle acoustic signature detection    |
+| 0      | double long press  | toggle fall detection                  |
 | 1      | single press | start BLE advertisement (for 1 minute) |
 | 1      | triple press | reboot the device                      |
 
@@ -51,11 +52,13 @@ an IMU, acoustic signature detection using DSP and Tensorflow, and
 | Red       | double blink  | device is a MeshConnect routing capable node                                         |
 | Red       | single blink  | device is a MeshConnect child node                                                   |
 | Blue      | rapid blink   | BLE is advertising or connected                                                      |
+| Green     | Breathing     | Charging active                                                                      |
 | Green     | single blink  | Fall detection is active                                                             |
 | Green     | double blink  | acoustic signature detection is active                                               |
 | Green     | triple blink  | both fall detection and acoustic signature detection are active                      |
 | Large RGB | colour cycle  | Signal detected indicating either a fall or an acoustic signature event had occurred |
 | Large RGB | double green  | A signal detected transmission is received                                           |
+| Large RGB | flashing blue | Device identify request received                                                     |
 
 ### Triggering an Event
 

@@ -36,6 +36,8 @@
 extern "C" {
 #endif
 
+typedef void (*pmic_interrupt_handler_t)(uint32_t flag);
+
 void pmic_setup();
 void pmic_enter_ship_mode();
 void pmic_chip_id_read(uint32_t *val);
@@ -43,6 +45,10 @@ void pmic_constant_charge_current_write(uint32_t val);
 void pmic_constant_charge_current_read(uint32_t *val);
 void pmic_safety_timer_write(uint32_t val);
 void pmic_safety_timer_read(uint32_t *val);
+void pmic_interrupt_charging_status_register(pmic_interrupt_handler_t handler);
+void pmic_interrupt_shipmode_register(pmic_interrupt_handler_t handler);
+void pmic_interrupt_enable(void);
+void pmic_interrupt_disable(void);
 
 #ifdef __cplusplus
 }

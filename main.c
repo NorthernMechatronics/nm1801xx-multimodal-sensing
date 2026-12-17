@@ -193,6 +193,10 @@ void system_setup(void)
 
 void system_start(void)
 {
+    am_util_id_t id;
+    am_util_id_device(&id);
+    srand(id.sMcuCtrlDevice.ui32ChipID0);
+
 #if defined(CLI_ENABLE)
     console_task_create(1, CONSOLE_OUTPUT_UART);
 #endif

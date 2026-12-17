@@ -37,6 +37,7 @@
 #include "nm_codec.h"
 #include "nm_pb.h"
 
+#include "application_cfg.h"
 #include "application_comms.h"
 #include "application_mesh.h"
 
@@ -53,6 +54,68 @@ static uint8_t decode_buffer[DECODE_BUFFER_SIZE];
 static KeyValuePair kvp[DECODE_KEYVALUE_PAIR_SIZE];
 static KeyValuePair reencode_kvp[DECODE_KEYVALUE_PAIR_SIZE];
 
+static uint32_t print_protobuf_reencoded_message = 0;
+
+static void relay_report_to_ble(const uint8_t *addr, AccessTechnology at, uint64_t timestamp, const size_t kvp_size)
+{
+    ByteArray_t ip6_addr_byte_array;
+    size_t reencode_kvp_size;
+    size_t ostream_size;
+
+    // re-encode to accommodate any string, byte array, float, and uint32
+    // payload.
+    application_message_reencode(kvp, kvp_size, reencode_kvp, &reencode_kvp_size);
+
+    ip6_addr_byte_array.len = LRM_IP6_ADDRESS_SIZE;
+    ip6_addr_byte_array.array = (uint8_t *)addr;
+    nm_pb_encode_key_value_pair_key_id(&reencode_kvp[reencode_kvp_size], MSG_KEY_PARAM_MESH_IP6_ADDRESS);
+    nm_pb_encode_key_value_pair_value_bytes(&reencode_kvp[reencode_kvp_size], &ip6_addr_byte_array);
+    reencode_kvp_size++;
+
+    ostream_size = nm_codec_encode_report(
+        timestamp, at, reencode_kvp, reencode_kvp_size, ostream_buffer, OSTREAM_BUFFER_SIZE);
+
+    application_comms_transmit(APP_RAT_BLE, ostream_buffer, ostream_size);
+
+    application_cfg_load_nonpersist(APP_CFG_COMMS_PRINT_PROTOBUF_REENCODED_MESSAGE, &print_protobuf_reencoded_message);
+    if (print_protobuf_reencoded_message)
+    {
+        am_util_stdio_printf("\r\nre-encoded REPORT message for relay over BLE: %u\r\n\r\n", ostream_size);
+        nm_util_print_byte_array(ostream_buffer, ostream_size, ' ', 16);
+        am_util_stdio_printf("\r\n");
+    }
+}
+
+static void relay_response_to_ble(const uint8_t *addr, AccessTechnology at, uint64_t timestamp, const size_t kvp_size)
+{
+    ByteArray_t ip6_addr_byte_array;
+    size_t reencode_kvp_size;
+    size_t ostream_size;
+
+    // re-encode to accommodate any string, byte array, float, and uint32
+    // payload.
+    application_message_reencode(kvp, kvp_size, reencode_kvp, &reencode_kvp_size);
+
+    ip6_addr_byte_array.len = LRM_IP6_ADDRESS_SIZE;
+    ip6_addr_byte_array.array = (uint8_t *)addr;
+    nm_pb_encode_key_value_pair_key_id(&reencode_kvp[reencode_kvp_size], MSG_KEY_PARAM_MESH_IP6_ADDRESS);
+    nm_pb_encode_key_value_pair_value_bytes(&reencode_kvp[reencode_kvp_size], &ip6_addr_byte_array);
+    reencode_kvp_size++;
+
+    ostream_size = nm_codec_encode_response(
+        timestamp, at, reencode_kvp, reencode_kvp_size, ostream_buffer, OSTREAM_BUFFER_SIZE);
+
+    application_comms_transmit(APP_RAT_BLE, ostream_buffer, ostream_size);
+
+    application_cfg_load_nonpersist(APP_CFG_COMMS_PRINT_PROTOBUF_REENCODED_MESSAGE, &print_protobuf_reencoded_message);
+    if (print_protobuf_reencoded_message)
+    {
+        am_util_stdio_printf("\r\nre-encoded RESPONSE message for relay over BLE: %u\r\n\r\n", ostream_size);
+        nm_util_print_byte_array(ostream_buffer, ostream_size, ' ', 16);
+        am_util_stdio_printf("\r\n");
+    }
+}
+
 void application_message_decoder_mesh(const uint8_t *addr,
                                       uint32_t port,
                                       int32_t rssi,
@@ -62,9 +125,10 @@ void application_message_decoder_mesh(const uint8_t *addr,
     uint64_t timestamp;
     AccessTechnology at;
     MessageType type;
-    ByteArray_t ip6_addr_byte_array;
-    size_t kvp_size, reencode_kvp_size;
-    size_t ostream_size;
+    size_t kvp_size;
+    // ByteArray_t ip6_addr_byte_array;
+    // size_t kvp_size, reencode_kvp_size;
+    // size_t ostream_size;
 
     type = MESSAGE_TYPE_UNKNOWN;
     if (nm_codec_decode(
@@ -84,34 +148,7 @@ void application_message_decoder_mesh(const uint8_t *addr,
         // Relay the received REPORT to the BLE client.
         // If no BLE client is connected, no transmission
         // will occur.
-
-        // re-encode to accommodate any string, byte array, float, and uint32
-        // payload.
-        application_message_reencode(kvp, kvp_size, reencode_kvp, &reencode_kvp_size);
-
-        nm_pb_encode_key_value_pair_key_id(&reencode_kvp[reencode_kvp_size], APP_COMMS_MSG_KEY_PORT);
-        nm_pb_encode_key_value_pair_value_uint32(&reencode_kvp[reencode_kvp_size], port);
-        reencode_kvp_size++;
-
-        nm_pb_encode_key_value_pair_key_id(&reencode_kvp[reencode_kvp_size], APP_COMMS_MSG_KEY_RSSI);
-        nm_pb_encode_key_value_pair_value_sint32(&reencode_kvp[reencode_kvp_size], rssi);
-        reencode_kvp_size++;
-
-        ip6_addr_byte_array.len = LRM_IP6_ADDRESS_SIZE;
-        ip6_addr_byte_array.array = (uint8_t *)addr;
-        nm_pb_encode_key_value_pair_key_id(&reencode_kvp[reencode_kvp_size], APP_COMMS_MSG_KEY_IP6_ADDRESS);
-        nm_pb_encode_key_value_pair_value_bytes(&reencode_kvp[reencode_kvp_size], &ip6_addr_byte_array);
-        reencode_kvp_size++;
-
-        ostream_size = nm_codec_encode_report(
-            timestamp, at, reencode_kvp, reencode_kvp_size, ostream_buffer, OSTREAM_BUFFER_SIZE);
-
-        application_comms_transmit(APP_RAT_BLE, ostream_buffer, ostream_size);
-
-        am_util_stdio_printf("\r\nre-encoded REPORT message for relay over BLE: %u\r\n\r\n", ostream_size);
-        nm_util_print_byte_array(ostream_buffer, ostream_size, ' ', 16);
-        am_util_stdio_printf("\r\n");
-
+        relay_report_to_ble(addr, at, timestamp, kvp_size);
         break;
 
     case MESSAGE_TYPE_REQUEST:
@@ -120,6 +157,11 @@ void application_message_decoder_mesh(const uint8_t *addr,
 
     case MESSAGE_TYPE_RESPONSE:
         application_message_service_response(at, kvp, kvp_size);
+
+        // Relay the received RESPONSE to the BLE client.
+        // If no BLE client is connected, no transmission
+        // will occur.
+        relay_response_to_ble(addr, at, timestamp, kvp_size);
         break;
 
     case MESSAGE_TYPE_UNKNOWN:
